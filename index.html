@@ -152,10 +152,13 @@ let penOn = false, penColor = '#e11d48', strokes = [], drawing = false, curStrok
 /* ---------- storage ---------- */
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
 function load(){ try{ return JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){ return null; } }
+function shuffle(a){
+  const out = a.slice();
+  for(let i=out.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [out[i],out[j]]=[out[j],out[i]]; }
+  return out;
+}
 function fresh(){
-  const order = ST.map((_,i)=>i);
-  for(let i=order.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
-  return {order, pos:0, ans:{}, sub:{}, v:{}, strokes:{}, done:false, t:Date.now()};
+  return {order: shuffle(ST.map((_,i)=>i)), pos:0, ans:{}, sub:{}, v:{}, g:{}, strokes:{}, done:false, t:Date.now()};
 }
 function mmss(s){ s=Math.max(0,s|0); const m=(s/60)|0, r=s%60; return String(m).padStart(2,'0')+':'+String(r).padStart(2,'0'); }
 function fmt(n){ return String(Math.round((n||0)*100)/100); }
@@ -278,12 +281,17 @@ function renderStart(){
       <li>بتشوف درجة كل محطة ودرجتك الكلية من ${TOTAL_MARKS} في الآخر، وتقدر تراجع أي محطة.</li>
     </ul>
   </div>
-  ${has ? `<button class="btn-primary" id="resume" style="margin-bottom:8px">كمّل من حيث وقفت</button>` : ``}
-  <button class="${has?'btn-ghost':'btn-primary'}" id="start">${has?'لفّة جديدة بترتيب جديد':'ابدأ الامتحان'}</button>`;
+  ${has ? `<button class="btn-primary" id="resume" style="margin-bottom:8px">كمّل من حيث وقفت (بترتيب جديد للباقي)</button>` : ``}
+  <button class="${has?'btn-ghost':'btn-primary'}" id="start">${has?'لفّة جديدة بترتيب جديد':'ابدأ الامتحان (ترتيب عشوائي)'}</button>`;
   const st = document.getElementById('start');
   if(st) st.onclick = ()=>{ S = fresh(); save(); go(0); };
   const rs = document.getElementById('resume');
-  if(rs) rs.onclick = ()=>{ if(S.done){ S=fresh(); save(); go(0);} else { view='station'; left=LIMIT; timeUp=false; renderStation(); } };
+  if(rs) rs.onclick = ()=>{
+    if(S.done || !S.order || !S.order.length){ S = fresh(); save(); go(0); return; }
+    const done = S.order.slice(0, S.pos);
+    S.order = done.concat(shuffle(S.order.slice(S.pos)));
+    save(); view='station'; left=LIMIT; timeUp=false; renderStation();
+  };
 }
 
 function go(pos){
